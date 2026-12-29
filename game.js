@@ -22,8 +22,12 @@
   const instructionsBackBtn = document.getElementById("instructions-back-btn");
   const levelOpts = document.querySelectorAll(".level-opt");
 
+  const levelVal = document.getElementById("level-val");
   const scoreVal = document.getElementById("score-val");
+  const ionsVal = document.getElementById("ions-val");
   const waveVal = document.getElementById("wave-val");
+  const attemptsVal = document.getElementById("attempts-val");
+  const inkStatus = document.getElementById("ink-status");
   const hpBar = document.getElementById("hp-bar");
   const pulseBar = document.getElementById("pulse-bar");
 
@@ -307,8 +311,16 @@
   }
 
   function updateHud() {
+    levelVal.textContent = String(selectedLevel);
     scoreVal.textContent = String(score);
+    ionsVal.textContent = selectedLevel === 1 ? `${guidedIons}/${LEVEL1_GOAL}` : String(guidedIons);
     waveVal.textContent = String(wave);
+    const attempts = Math.max(0, Math.ceil(player.hp / 34));
+    attemptsVal.textContent = String(attempts);
+    const danger = inkObstacles.some((obs) => obs.alpha > 0.55);
+    inkStatus.textContent = danger ? "DANGER" : "SAFE";
+    inkStatus.classList.toggle("ink-danger", danger);
+    inkStatus.classList.toggle("ink-safe", !danger);
     hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
     pulseBar.style.width = `${Math.max(0, (player.pulseCharge / player.maxPulse) * 100)}%`;
   }

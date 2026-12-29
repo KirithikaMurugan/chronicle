@@ -116,6 +116,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.ink-safe {
+  color: var(--emerald);
+}
+
+.ink-danger {
+  color: var(--vermilion);
+}
+
 .bar-track {
   width: 115px;
   height: 9px;
