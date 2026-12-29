@@ -142,11 +142,11 @@
       { x: cx + rx * 0.55, y: cy + ry * 0.75, r: 16, active: false, type: "mirror", keyLabel: "2" }
     );
 
-    // Marginalia ink obstacles
+    // Facing illuminated manuscript marginalia ink obstacles (fade in & out gradually)
     inkObstacles.length = 0;
     inkObstacles.push(
-      { x: cx - rx * 0.92, y: cy + ry * 0.85, r: 22 },
-      { x: cx + rx * 0.92, y: cy - ry * 0.85, r: 22 }
+      { x: cx - rx * 0.92, y: cy + ry * 0.85, r: 22, facing: 1, phase: 0, speed: 1.1, alpha: 1 },
+      { x: cx + rx * 0.92, y: cy - ry * 0.85, r: 22, facing: -1, phase: Math.PI, speed: 1.1, alpha: 1 }
     );
   }
 
@@ -531,13 +531,21 @@
       }
     }
 
-    // Check marginalia ink obstacles
+    // Update facing marginalia ink obstacles (gradual fade in/out)
     for (const obs of inkObstacles) {
-      if (Math.hypot(obs.x - player.x, obs.y - player.y) < player.radius + obs.r && player.invuln <= 0) {
+      obs.phase += dt * obs.speed;
+      obs.alpha = 0.15 + 0.85 * ((Math.sin(obs.phase) + 1) / 2);
+    }
+
+    // Check marginalia ink obstacles (only dangerous when visible)
+    for (const obs of inkObstacles) {
+      if (obs.alpha > 0.35 && Math.hypot(obs.x - player.x, obs.y - player.y) < player.radius + obs.r && player.invuln <= 0) {
         player.hp -= 15;
+        score = Math.max(0, score - 20);
         player.invuln = 0.7;
         playTone(180, 0.18, "sawtooth", 0.08);
         spawnParticles(player.x, player.y, "#2b1d10", 12);
+        addFloatingText(player.x, player.y - 18, "INK PENALTY -20", "#9e2a2b");
         if (player.hp <= 0) {
           player.hp = 0;
           updateHud();
@@ -616,7 +624,7 @@
       // Keep free ions inside playable bounds & handle marginalia obstacle collisions
       let lostPath = false;
       for (const obs of inkObstacles) {
-        if (Math.hypot(ion.x - obs.x, ion.y - obs.y) < ion.r + obs.r) {
+        if (obs.alpha > 0.35 && Math.hypot(ion.x - obs.x, ion.y - obs.y) < ion.r + obs.r) {
           lostPath = true;
           break;
         }
@@ -857,20 +865,25 @@
       ctx.fillText(sw.keyLabel ? `[${sw.keyLabel}]` : "", sw.x, sw.y + 7);
     }
 
-    // Marginalia ink obstacles
+    // Facing marginalia ink obstacles (gradually fade in/out)
     for (const obs of inkObstacles) {
-      ctx.fillStyle = "rgba(43, 29, 16, 0.86)";
-      ctx.strokeStyle = "#9e2a2b";
+      ctx.save();
+      ctx.globalAlpha = obs.alpha;
+      ctx.translate(obs.x, obs.y);
+      ctx.scale(obs.facing, 1);
+      ctx.fillStyle = "rgba(43, 29, 16, 0.9)";
+      ctx.strokeStyle = obs.alpha > 0.35 ? "#9e2a2b" : "#8c651b";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2);
+      ctx.arc(0, 0, obs.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = "#ead7ad";
-      ctx.font = "14px Georgia, serif";
+      ctx.font = "15px Georgia, serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("❦", obs.x, obs.y);
+      ctx.fillText("❦", 0, 0);
+      ctx.restore();
     }
 
     // Pulses (Golden harmonic waves)
