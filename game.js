@@ -482,9 +482,14 @@
       wave += 1;
     }
 
-    // Spawning
+    // Spawning (beginner-friendly controlled tutorial in Level 1)
     spawnTimer -= dt;
-    if (spawnTimer <= 0) {
+    if (selectedLevel === 1) {
+      if (spawnTimer <= 0 && enemies.length < 1) {
+        spawnEnemy();
+        spawnTimer = 6.0;
+      }
+    } else if (spawnTimer <= 0) {
       spawnEnemy();
       spawnTimer = Math.max(0.35, 1.5 - wave * 0.1);
     }
@@ -977,6 +982,29 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    // Level 1 controlled tutorial instructions plaque
+    if (state === "playing" && selectedLevel === 1) {
+      const boxW = Math.min(width - 40, 560);
+      const bx = (width - boxW) / 2;
+      const by = height - 66;
+      ctx.save();
+      ctx.fillStyle = "rgba(246, 235, 209, 0.9)";
+      ctx.strokeStyle = "#c89b3c";
+      ctx.lineWidth = 2;
+      ctx.fillRect(bx, by, boxW, 44);
+      ctx.strokeRect(bx, by, boxW, 44);
+      ctx.fillStyle = "#2b1d10";
+      ctx.font = "bold 12px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(
+        "Tutorial: [Q/E] Align Quadrupole  ·  Guide Drifting Ions  ·  [1/2] Toggle Switches  ·  Click Mirror 45°",
+        width / 2,
+        by + 22
+      );
+      ctx.restore();
+    }
 
     // Floating feedback texts ("PATH LOST!", "BOUNDARY")
     for (const ft of floatingTexts) {
