@@ -58,6 +58,13 @@
   const switches = [];
   const inkObstacles = [];
   let tubePoints = [];
+  const tubeQuadrupole = {
+    x: 0,
+    y: 0,
+    radius: 130,
+    angle: 0,
+    poleRadius: 15
+  };
 
   const player = {
     x: 0,
@@ -100,6 +107,10 @@
     const cy = height / 2;
     const rx = Math.min(width * 0.34, 340);
     const ry = Math.min(height * 0.28, 220);
+
+    tubeQuadrupole.x = cx;
+    tubeQuadrupole.y = cy;
+    tubeQuadrupole.radius = Math.min(rx, ry) * 0.72;
 
     // Winding tube path across the laboratory parchment
     tubePoints = [
@@ -352,6 +363,19 @@
     spawnParticles(player.x, player.y, "#c89b3c", 18);
   }
 
+  function getTubePoles() {
+    const tPoles = [];
+    for (let i = 0; i < 4; i++) {
+      const a = tubeQuadrupole.angle + (i * Math.PI) / 2;
+      tPoles.push({
+        x: tubeQuadrupole.x + Math.cos(a) * tubeQuadrupole.radius,
+        y: tubeQuadrupole.y + Math.sin(a) * tubeQuadrupole.radius,
+        positive: i % 2 === 0
+      });
+    }
+    return tPoles;
+  }
+
   function getPolePositions() {
     const poles = [];
     for (let i = 0; i < 4; i++) {
@@ -396,6 +420,10 @@
       player.poleAngle += dt * 1.8;
     }
 
+    // Player controls tube quadrupole field alignment with Q / E
+    if (keys.has("KeyQ")) tubeQuadrupole.angle -= dt * 2.2;
+    if (keys.has("KeyE")) tubeQuadrupole.angle += dt * 2.2;
+
     if (player.invuln > 0) player.invuln -= dt;
     player.pulseCharge = Math.min(player.maxPulse, player.pulseCharge + dt * 14);
 
@@ -424,6 +452,7 @@
     }
 
     const poles = getPolePositions();
+    const tubePoles = getTubePoles();
 
     // Update pulses
     for (let i = pulses.length - 1; i >= 0; i--) {
@@ -484,14 +513,14 @@
           ion.inTube = false;
         }
       } else {
-        // Respond to 4-pole quadrupole mechanism
-        for (const pole of poles) {
+        // Respond to 4-pole quadrupole mechanism (player + tube quadrupole)
+        for (const pole of [...poles, ...tubePoles]) {
           const dx = pole.x - ion.x;
           const dy = pole.y - ion.y;
           const dist = Math.hypot(dx, dy);
-          if (dist > 8 && dist < 160) {
+          if (dist > 8 && dist < 175) {
             const poleSign = pole.positive ? 1 : -1;
-            const force = (poleSign * ion.charge * -1) * (4200 / (dist * dist + 120));
+            const force = (poleSign * ion.charge * -1) * (4600 / (dist * dist + 120));
             ion.vx += (dx / dist) * force * dt * 60;
             ion.vy += (dy / dist) * force * dt * 60;
           }
@@ -679,6 +708,32 @@
       ctx.restore();
     }
 
+    // Four-pole quadrupole system around the tube
+    const tubePoles = getTubePoles();
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = "rgba(140, 101, 27, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(tubeQuadrupole.x, tubeQuadrupole.y, tubeQuadrupole.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    for (const tp of tubePoles) {
+      ctx.fillStyle = tp.positive ? "#c89b3c" : "#1d4e89";
+      ctx.strokeStyle = tp.positive ? "#9e2a2b" : "#f6ebd1";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(tp.x, tp.y, tubeQuadrupole.poleRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = tp.positive ? "#2b1d10" : "#f6ebd1";
+      ctx.font = "bold 14px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tp.positive ? "+" : "−", tp.x, tp.y + 0.5);
+    }
+
     // Mirror panels
     for (const m of mirrors) {
       ctx.save();
@@ -779,6 +834,7 @@
 
     // Player & Brass Quadrupole Nodes
     const poles = getPolePositions();
+    const tubePoles = getTubePoles();
     ctx.strokeStyle = "rgba(140, 101, 27, 0.55)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
