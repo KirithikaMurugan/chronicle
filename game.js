@@ -53,6 +53,10 @@
   const shards = [];
   const enemies = [];
   const pulses = [];
+  const mirrors = [];
+  const switches = [];
+  const inkObstacles = [];
+  let tubePoints = [];
 
   const player = {
     x: 0,
@@ -87,6 +91,43 @@
     }
 
     initRunes();
+    initArenaLayout();
+  }
+
+  function initArenaLayout() {
+    const cx = width / 2;
+    const cy = height / 2;
+    const rx = Math.min(width * 0.34, 340);
+    const ry = Math.min(height * 0.28, 220);
+
+    // Winding tube path across the laboratory parchment
+    tubePoints = [
+      { x: cx - rx, y: cy - ry * 0.5 },
+      { x: cx - rx * 0.35, y: cy - ry },
+      { x: cx + rx * 0.35, y: cy + ry },
+      { x: cx + rx, y: cy + ry * 0.45 }
+    ];
+
+    // Angled mirror panels
+    mirrors.length = 0;
+    mirrors.push(
+      { x: cx - rx * 0.72, y: cy + ry * 0.45, len: 64, angle: -Math.PI / 5 },
+      { x: cx + rx * 0.72, y: cy - ry * 0.45, len: 64, angle: Math.PI / 5 }
+    );
+
+    // Interactive brass switches
+    switches.length = 0;
+    switches.push(
+      { x: cx - rx * 0.55, y: cy - ry * 0.75, r: 14, active: false },
+      { x: cx + rx * 0.55, y: cy + ry * 0.75, r: 14, active: false }
+    );
+
+    // Marginalia ink obstacles
+    inkObstacles.length = 0;
+    inkObstacles.push(
+      { x: cx - rx * 0.92, y: cy + ry * 0.85, r: 22 },
+      { x: cx + rx * 0.92, y: cy - ry * 0.85, r: 22 }
+    );
   }
 
   function initRunes() {
@@ -356,8 +397,43 @@
       const p = pulses[i];
       p.r += 420 * dt;
       p.alpha = 1 - p.r / p.maxR;
+      for (const sw of switches) {
+        const sd = Math.hypot(sw.x - p.x, sw.y - p.y);
+        if (Math.abs(sd - p.r) < sw.r + 14 && !sw.active) {
+          sw.active = true;
+          score += 40;
+          playTone(587.33, 0.14, "triangle", 0.09);
+          spawnParticles(sw.x, sw.y, "#c89b3c", 12);
+        }
+      }
       if (p.r >= p.maxR) {
         pulses.splice(i, 1);
+      }
+    }
+
+    // Check switches by core touch
+    for (const sw of switches) {
+      if (!sw.active && Math.hypot(sw.x - player.x, sw.y - player.y) < player.radius + sw.r) {
+        sw.active = true;
+        score += 40;
+        playTone(587.33, 0.14, "triangle", 0.09);
+        spawnParticles(sw.x, sw.y, "#c89b3c", 12);
+      }
+    }
+
+    // Check marginalia ink obstacles
+    for (const obs of inkObstacles) {
+      if (Math.hypot(obs.x - player.x, obs.y - player.y) < player.radius + obs.r && player.invuln <= 0) {
+        player.hp -= 15;
+        player.invuln = 0.7;
+        playTone(180, 0.18, "sawtooth", 0.08);
+        spawnParticles(player.x, player.y, "#2b1d10", 12);
+        if (player.hp <= 0) {
+          player.hp = 0;
+          updateHud();
+          gameOver();
+          return;
+        }
       }
     }
 
@@ -482,6 +558,72 @@
       ctx.fillText(rn.glyph, rn.x, rn.y);
     }
     ctx.restore();
+
+    // Winding brass-and-glass vacuum tube
+    if (tubePoints.length === 4) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "rgba(140, 101, 27, 0.28)";
+      ctx.lineWidth = 26;
+      ctx.beginPath();
+      ctx.moveTo(tubePoints[0].x, tubePoints[0].y);
+      ctx.bezierCurveTo(
+        tubePoints[1].x, tubePoints[1].y,
+        tubePoints[2].x, tubePoints[2].y,
+        tubePoints[3].x, tubePoints[3].y
+      );
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(246, 235, 209, 0.55)";
+      ctx.lineWidth = 14;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Mirror panels
+    for (const m of mirrors) {
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.rotate(m.angle);
+      ctx.fillStyle = "#d8e2dc";
+      ctx.strokeStyle = "#8c651b";
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-m.len / 2, -5, m.len, 10);
+      ctx.strokeRect(-m.len / 2, -5, m.len, 10);
+      ctx.restore();
+    }
+
+    // Interactive brass switches
+    for (const sw of switches) {
+      ctx.fillStyle = sw.active ? "#2d6a4f" : "#d5ba82";
+      ctx.strokeStyle = "#8c651b";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#2b1d10";
+      ctx.font = "bold 11px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(sw.active ? "ON" : "SW", sw.x, sw.y);
+    }
+
+    // Marginalia ink obstacles
+    for (const obs of inkObstacles) {
+      ctx.fillStyle = "rgba(43, 29, 16, 0.86)";
+      ctx.strokeStyle = "#9e2a2b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ead7ad";
+      ctx.font = "14px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("❦", obs.x, obs.y);
+    }
 
     // Pulses (Golden harmonic waves)
     for (const p of pulses) {
