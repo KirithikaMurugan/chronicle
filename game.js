@@ -120,15 +120,28 @@
     tubeQuadrupole.y = cy;
     tubeQuadrupole.radius = Math.min(rx, ry) * 0.72;
 
-    // Winding multi-turn tube path across the laboratory parchment
-    tubePoints = [
-      { x: cx - rx * 1.05, y: cy - ry * 0.7 },
-      { x: cx - rx * 0.55, y: cy - ry * 0.95 },
-      { x: cx - rx * 0.25, y: cy + ry * 0.15 },
-      { x: cx + rx * 0.15, y: cy - ry * 0.55 },
-      { x: cx + rx * 0.48, y: cy + ry * 0.8 },
-      { x: cx + rx * 1.02, y: cy + ry * 0.3 }
-    ];
+    // Winding multi-turn tube path (more sections in Level 2+ finale)
+    if (selectedLevel >= 2) {
+      tubePoints = [
+        { x: cx - rx * 1.08, y: cy - ry * 0.8 },
+        { x: cx - rx * 0.72, y: cy - ry * 1.05 },
+        { x: cx - rx * 0.45, y: cy + ry * 0.45 },
+        { x: cx - rx * 0.12, y: cy - ry * 0.8 },
+        { x: cx + rx * 0.18, y: cy + ry * 0.75 },
+        { x: cx + rx * 0.48, y: cy - ry * 0.55 },
+        { x: cx + rx * 0.78, y: cy + ry * 0.8 },
+        { x: cx + rx * 1.05, y: cy - ry * 0.1 }
+      ];
+    } else {
+      tubePoints = [
+        { x: cx - rx * 1.05, y: cy - ry * 0.7 },
+        { x: cx - rx * 0.55, y: cy - ry * 0.95 },
+        { x: cx - rx * 0.25, y: cy + ry * 0.15 },
+        { x: cx + rx * 0.15, y: cy - ry * 0.55 },
+        { x: cx + rx * 0.48, y: cy + ry * 0.8 },
+        { x: cx + rx * 1.02, y: cy + ry * 0.3 }
+      ];
+    }
 
     // Angled interactive mirror panels (click to rotate exactly 45 degrees)
     mirrors.length = 0;
@@ -144,11 +157,11 @@
       { x: cx + rx * 0.55, y: cy + ry * 0.75, r: 16, active: false, type: "mirror", keyLabel: "2" }
     );
 
-    // Facing illuminated manuscript marginalia ink obstacles (fade in & out gradually)
+    // Facing illuminated manuscript marginalia ink obstacles (fade in & out; move in Level 2+)
     inkObstacles.length = 0;
     inkObstacles.push(
-      { x: cx - rx * 0.92, y: cy + ry * 0.85, r: 22, facing: 1, phase: 0, speed: 1.1, alpha: 1 },
-      { x: cx + rx * 0.92, y: cy - ry * 0.85, r: 22, facing: -1, phase: Math.PI, speed: 1.1, alpha: 1 }
+      { x: cx - rx * 0.92, y: cy + ry * 0.85, baseX: cx - rx * 0.92, baseY: cy + ry * 0.85, r: 22, facing: 1, phase: 0, speed: selectedLevel >= 2 ? 1.5 : 1.1, alpha: 1 },
+      { x: cx + rx * 0.92, y: cy - ry * 0.85, baseX: cx + rx * 0.92, baseY: cy - ry * 0.85, r: 22, facing: -1, phase: Math.PI, speed: selectedLevel >= 2 ? 1.5 : 1.1, alpha: 1 }
     );
   }
 
@@ -228,6 +241,7 @@
   function startGame() {
     playTone(523.25, 0.15, "triangle", 0.1);
     resetGame();
+    initArenaLayout();
     state = "playing";
     overlay.classList.add("hidden");
     hud.classList.remove("hidden");
@@ -408,6 +422,9 @@
     if (sw.type === "field") {
       tubeQuadrupole.phase *= -1;
       tubeQuadrupole.fieldTime += Math.PI / tubeQuadrupole.fieldFreq;
+      if (selectedLevel >= 2) {
+        for (const m of mirrors) m.targetAngle += Math.PI / 4;
+      }
       playTone(sw.active ? 587.33 : 440, 0.14, "triangle", 0.09);
       spawnParticles(sw.x, sw.y, "#c89b3c", 14);
     } else if (sw.type === "mirror") {
@@ -561,10 +578,14 @@
       }
     }
 
-    // Update facing marginalia ink obstacles (gradual fade in/out)
+    // Update facing marginalia ink obstacles (gradual fade in/out + movement in Level 2+)
     for (const obs of inkObstacles) {
       obs.phase += dt * obs.speed;
       obs.alpha = 0.15 + 0.85 * ((Math.sin(obs.phase) + 1) / 2);
+      if (selectedLevel >= 2) {
+        obs.x = obs.baseX + Math.sin(obs.phase * 0.9) * 90;
+        obs.y = obs.baseY + Math.cos(obs.phase * 0.7) * 35;
+      }
     }
 
     // Check marginalia ink obstacles (only dangerous when visible)
@@ -589,8 +610,9 @@
     for (let i = ions.length - 1; i >= 0; i--) {
       const ion = ions[i];
       if (ion.inTube) {
-        // Simplified alternating-field guidance force through the winding tube
-        const fieldBoost = 0.2 + 0.14 * tubeQuadrupole.strength * (ion.charge * tubeQuadrupole.phase > 0 ? 1.25 : 0.75);
+        // Simplified alternating-field guidance force through the winding tube (faster in Level 2+)
+        const speedMult = selectedLevel >= 2 ? 1.55 : 1;
+        const fieldBoost = speedMult * (0.2 + 0.14 * tubeQuadrupole.strength * (ion.charge * tubeQuadrupole.phase > 0 ? 1.25 : 0.75));
         ion.t += dt * fieldBoost;
         const nextPos = getTubePoint(Math.min(1, ion.t));
         const tx = nextPos.x - ion.x;
