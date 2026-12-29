@@ -131,11 +131,11 @@
       { x: cx + rx * 0.72, y: cy - ry * 0.45, len: 64, angle: Math.PI / 4, targetAngle: Math.PI / 4 }
     );
 
-    // Interactive brass switches
+    // Interactive brass switches (click or press 1 / 2)
     switches.length = 0;
     switches.push(
-      { x: cx - rx * 0.55, y: cy - ry * 0.75, r: 14, active: false },
-      { x: cx + rx * 0.55, y: cy + ry * 0.75, r: 14, active: false }
+      { x: cx - rx * 0.55, y: cy - ry * 0.75, r: 16, active: false, type: "field", keyLabel: "1" },
+      { x: cx + rx * 0.55, y: cy + ry * 0.75, r: 16, active: false, type: "mirror", keyLabel: "2" }
     );
 
     // Marginalia ink obstacles
@@ -365,6 +365,23 @@
       alpha: 1
     });
     spawnParticles(player.x, player.y, "#c89b3c", 18);
+  }
+
+  function activateSwitch(sw) {
+    sw.active = !sw.active;
+    score += 40;
+    if (sw.type === "field") {
+      tubeQuadrupole.phase *= -1;
+      tubeQuadrupole.fieldTime += Math.PI / tubeQuadrupole.fieldFreq;
+      playTone(sw.active ? 587.33 : 440, 0.14, "triangle", 0.09);
+      spawnParticles(sw.x, sw.y, "#c89b3c", 14);
+    } else if (sw.type === "mirror") {
+      for (const m of mirrors) {
+        m.targetAngle += Math.PI / 4;
+      }
+      playTone(sw.active ? 659.25 : 493.88, 0.14, "sine", 0.09);
+      spawnParticles(sw.x, sw.y, "#2d6a4f", 14);
+    }
   }
 
   function getTubePoles() {
@@ -775,20 +792,31 @@
       ctx.restore();
     }
 
-    // Interactive brass switches
+    // Interactive brass switches with clear active/inactive visual states
     for (const sw of switches) {
+      if (sw.active) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(45, 106, 79, 0.55)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.fillStyle = sw.active ? "#2d6a4f" : "#d5ba82";
-      ctx.strokeStyle = "#8c651b";
+      ctx.strokeStyle = sw.active ? "#e7c66b" : "#8c651b";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#2b1d10";
-      ctx.font = "bold 11px Georgia, serif";
+      ctx.fillStyle = sw.active ? "#f6ebd1" : "#2b1d10";
+      ctx.font = "bold 10px Georgia, serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(sw.active ? "ON" : "SW", sw.x, sw.y);
+      ctx.fillText(sw.active ? "ON" : "OFF", sw.x, sw.y - 3);
+      ctx.font = "9px Georgia, serif";
+      ctx.fillText(sw.keyLabel ? `[${sw.keyLabel}]` : "", sw.x, sw.y + 7);
     }
 
     // Marginalia ink obstacles
@@ -920,6 +948,10 @@
       triggerPulse();
     } else if (e.code === "KeyP") {
       togglePause();
+    } else if (state === "playing" && e.code === "Digit1" && switches[0]) {
+      activateSwitch(switches[0]);
+    } else if (state === "playing" && e.code === "Digit2" && switches[1]) {
+      activateSwitch(switches[1]);
     }
   });
 
@@ -938,8 +970,14 @@
     pointer.y = e.clientY;
     pointer.active = true;
 
-    // Toggle clicked mirror panel by exactly 45 degrees (PI / 4)
+    // Toggle clicked switch or mirror panel by exactly 45 degrees (PI / 4)
     if (state === "playing") {
+      for (const sw of switches) {
+        if (Math.hypot(e.clientX - sw.x, e.clientY - sw.y) <= sw.r + 6) {
+          activateSwitch(sw);
+          return;
+        }
+      }
       for (const m of mirrors) {
         if (Math.hypot(e.clientX - m.x, e.clientY - m.y) <= m.len * 0.65) {
           m.targetAngle += Math.PI / 4;
