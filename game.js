@@ -49,6 +49,9 @@
   const LEVEL1_GOAL = 5;
   let soundEnabled = true;
   let audioCtx = null;
+  let musicTimer = null;
+  let musicStep = 0;
+  const MAX_PARTICLES = 120;
   let lastTime = 0;
   let score = 0;
   let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
@@ -255,8 +258,19 @@
     overlaySubtitle.textContent = "Attune the brass quadrupole apparatus. Gather alchemical shards, repel rogue anomalies, and unleash harmonic pulses.";
   }
 
+  function startMusic() {
+    if (musicTimer || !soundEnabled) return;
+    const notes = [220, 261.63, 293.66, 329.63, 293.66, 261.63];
+    musicTimer = setInterval(() => {
+      if (!soundEnabled || state !== "playing") return;
+      playTone(notes[musicStep % notes.length], 0.45, "sine", 0.022);
+      musicStep += 1;
+    }, 650);
+  }
+
   function startGame() {
     playTone(523.25, 0.15, "triangle", 0.1);
+    startMusic();
     resetGame();
     initArenaLayout();
     state = "playing";
@@ -341,6 +355,7 @@
 
   function spawnParticles(x, y, color, count = 12) {
     for (let i = 0; i < count; i++) {
+      if (particles.length >= MAX_PARTICLES) particles.shift();
       const angle = Math.random() * Math.PI * 2;
       const speed = 40 + Math.random() * 140;
       particles.push({
@@ -692,8 +707,15 @@
             const dot = ion.vx * nx + ion.vy * ny;
             ion.vx -= 2 * dot * nx;
             ion.vy -= 2 * dot * ny;
+            playTone(698.46, 0.06, "sine", 0.04);
+            spawnParticles(ion.x, ion.y, "#e7c66b", 4);
           }
         }
+      }
+
+      // Subtle performance-capped ion trail effect
+      if (Math.random() < 0.25 && particles.length < MAX_PARTICLES) {
+        spawnParticles(ion.x, ion.y, ion.charge > 0 ? "#e7c66b" : "#1d4e89", 1);
       }
 
       // Activate switches on ion collision
@@ -1211,7 +1233,10 @@
   soundBtn.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
     soundBtn.textContent = `SOUND: ${soundEnabled ? "ON" : "OFF"}`;
-    if (soundEnabled) playTone(523.25, 0.08, "triangle", 0.06);
+    if (soundEnabled) {
+      playTone(523.25, 0.08, "triangle", 0.06);
+      startMusic();
+    }
   });
 
   levelOpts.forEach((btn) => {
