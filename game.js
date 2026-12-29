@@ -498,9 +498,12 @@
     if (keys.has("KeyQ")) tubeQuadrupole.angle -= dt * 2.2;
     if (keys.has("KeyE")) tubeQuadrupole.angle += dt * 2.2;
 
-    // Alternating electric field oscillation (switches between + and - phases over time)
+    // Dynamic alternating electric field frequency (tighter timing in Level 2+, capped for fairness)
+    const activeFreq = selectedLevel >= 2
+      ? Math.min(3.2, tubeQuadrupole.fieldFreq + (wave - 2) * 0.28)
+      : tubeQuadrupole.fieldFreq;
     tubeQuadrupole.fieldTime += dt;
-    const waveVal = Math.sin(tubeQuadrupole.fieldTime * tubeQuadrupole.fieldFreq);
+    const waveVal = Math.sin(tubeQuadrupole.fieldTime * activeFreq);
     tubeQuadrupole.phase = waveVal >= 0 ? 1 : -1;
     tubeQuadrupole.strength = Math.abs(waveVal);
 
@@ -578,13 +581,16 @@
       }
     }
 
-    // Update facing marginalia ink obstacles (gradual fade in/out + movement in Level 2+)
+    // Update facing marginalia ink obstacles (gradual fade in/out + dynamic movement in Level 2+)
+    const diffScale = selectedLevel >= 2 ? Math.min(1.8, 1 + (wave - 2) * 0.14) : 1;
     for (const obs of inkObstacles) {
-      obs.phase += dt * obs.speed;
+      obs.phase += dt * obs.speed * diffScale;
       obs.alpha = 0.15 + 0.85 * ((Math.sin(obs.phase) + 1) / 2);
       if (selectedLevel >= 2) {
-        obs.x = obs.baseX + Math.sin(obs.phase * 0.9) * 90;
-        obs.y = obs.baseY + Math.cos(obs.phase * 0.7) * 35;
+        const ampX = 90 + Math.min(50, (wave - 2) * 12);
+        const ampY = 35 + Math.min(25, (wave - 2) * 6);
+        obs.x = obs.baseX + Math.sin(obs.phase * 0.9) * ampX;
+        obs.y = obs.baseY + Math.cos(obs.phase * 0.7) * ampY;
       }
     }
 
@@ -610,9 +616,10 @@
     for (let i = ions.length - 1; i >= 0; i--) {
       const ion = ions[i];
       if (ion.inTube) {
-        // Simplified alternating-field guidance force through the winding tube (faster in Level 2+)
-        const speedMult = selectedLevel >= 2 ? 1.55 : 1;
-        const fieldBoost = speedMult * (0.2 + 0.14 * tubeQuadrupole.strength * (ion.charge * tubeQuadrupole.phase > 0 ? 1.25 : 0.75));
+        // Simplified alternating-field guidance force (tighter alignment penalty in Level 2+)
+        const speedMult = selectedLevel >= 2 ? Math.min(2.1, 1.55 + (wave - 2) * 0.1) : 1;
+        const alignFactor = ion.charge * tubeQuadrupole.phase > 0 ? 1.3 : (selectedLevel >= 2 ? 0.55 : 0.75);
+        const fieldBoost = speedMult * (0.2 + 0.14 * tubeQuadrupole.strength * alignFactor);
         ion.t += dt * fieldBoost;
         const nextPos = getTubePoint(Math.min(1, ion.t));
         const tx = nextPos.x - ion.x;
