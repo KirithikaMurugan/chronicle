@@ -124,11 +124,11 @@
       { x: cx + rx, y: cy + ry * 0.45 }
     ];
 
-    // Angled mirror panels
+    // Angled interactive mirror panels (click to rotate exactly 45 degrees)
     mirrors.length = 0;
     mirrors.push(
-      { x: cx - rx * 0.72, y: cy + ry * 0.45, len: 64, angle: -Math.PI / 5 },
-      { x: cx + rx * 0.72, y: cy - ry * 0.45, len: 64, angle: Math.PI / 5 }
+      { x: cx - rx * 0.72, y: cy + ry * 0.45, len: 64, angle: -Math.PI / 4, targetAngle: -Math.PI / 4 },
+      { x: cx + rx * 0.72, y: cy - ry * 0.45, len: 64, angle: Math.PI / 4, targetAngle: Math.PI / 4 }
     );
 
     // Interactive brass switches
@@ -434,6 +434,16 @@
     const waveVal = Math.sin(tubeQuadrupole.fieldTime * tubeQuadrupole.fieldFreq);
     tubeQuadrupole.phase = waveVal >= 0 ? 1 : -1;
     tubeQuadrupole.strength = Math.abs(waveVal);
+
+    // Smoothly animate interactive mirror panels toward their target 45-degree angle
+    for (const m of mirrors) {
+      const diff = m.targetAngle - m.angle;
+      if (Math.abs(diff) > 0.001) {
+        m.angle += diff * Math.min(1, dt * 12);
+      } else {
+        m.angle = m.targetAngle;
+      }
+    }
 
     if (player.invuln > 0) player.invuln -= dt;
     player.pulseCharge = Math.min(player.maxPulse, player.pulseCharge + dt * 14);
@@ -927,6 +937,19 @@
     pointer.x = e.clientX;
     pointer.y = e.clientY;
     pointer.active = true;
+
+    // Toggle clicked mirror panel by exactly 45 degrees (PI / 4)
+    if (state === "playing") {
+      for (const m of mirrors) {
+        if (Math.hypot(e.clientX - m.x, e.clientY - m.y) <= m.len * 0.65) {
+          m.targetAngle += Math.PI / 4;
+          playTone(554.37, 0.09, "triangle", 0.08);
+          spawnParticles(m.x, m.y, "#e7c66b", 8);
+          return;
+        }
+      }
+    }
+
     triggerPulse();
   });
 
