@@ -63,7 +63,11 @@
     y: 0,
     radius: 130,
     angle: 0,
-    poleRadius: 15
+    poleRadius: 15,
+    fieldTime: 0,
+    fieldFreq: 1.6,
+    phase: 1,
+    strength: 1
   };
 
   const player = {
@@ -367,10 +371,11 @@
     const tPoles = [];
     for (let i = 0; i < 4; i++) {
       const a = tubeQuadrupole.angle + (i * Math.PI) / 2;
+      const baseSign = i % 2 === 0 ? 1 : -1;
       tPoles.push({
         x: tubeQuadrupole.x + Math.cos(a) * tubeQuadrupole.radius,
         y: tubeQuadrupole.y + Math.sin(a) * tubeQuadrupole.radius,
-        positive: i % 2 === 0
+        positive: baseSign * tubeQuadrupole.phase > 0
       });
     }
     return tPoles;
@@ -423,6 +428,12 @@
     // Player controls tube quadrupole field alignment with Q / E
     if (keys.has("KeyQ")) tubeQuadrupole.angle -= dt * 2.2;
     if (keys.has("KeyE")) tubeQuadrupole.angle += dt * 2.2;
+
+    // Alternating electric field oscillation (switches between + and - phases over time)
+    tubeQuadrupole.fieldTime += dt;
+    const waveVal = Math.sin(tubeQuadrupole.fieldTime * tubeQuadrupole.fieldFreq);
+    tubeQuadrupole.phase = waveVal >= 0 ? 1 : -1;
+    tubeQuadrupole.strength = Math.abs(waveVal);
 
     if (player.invuln > 0) player.invuln -= dt;
     player.pulseCharge = Math.min(player.maxPulse, player.pulseCharge + dt * 14);
@@ -503,24 +514,29 @@
     for (let i = ions.length - 1; i >= 0; i--) {
       const ion = ions[i];
       if (ion.inTube) {
-        ion.t += dt * 0.24;
+        // Simplified alternating-field guidance force through the winding tube
+        const fieldBoost = 0.2 + 0.14 * tubeQuadrupole.strength * (ion.charge * tubeQuadrupole.phase > 0 ? 1.25 : 0.75);
+        ion.t += dt * fieldBoost;
         const nextPos = getTubePoint(Math.min(1, ion.t));
-        ion.vx = (nextPos.x - ion.x) / Math.max(dt, 0.001);
-        ion.vy = (nextPos.y - ion.y) / Math.max(dt, 0.001);
+        const tx = nextPos.x - ion.x;
+        const ty = nextPos.y - ion.y;
+        ion.vx = tx / Math.max(dt, 0.001);
+        ion.vy = ty / Math.max(dt, 0.001);
         ion.x = nextPos.x;
         ion.y = nextPos.y;
         if (ion.t >= 1) {
           ion.inTube = false;
         }
       } else {
-        // Respond to 4-pole quadrupole mechanism (player + tube quadrupole)
+        // Respond to 4-pole quadrupole mechanism (player + alternating tube quadrupole)
         for (const pole of [...poles, ...tubePoles]) {
           const dx = pole.x - ion.x;
           const dy = pole.y - ion.y;
           const dist = Math.hypot(dx, dy);
           if (dist > 8 && dist < 175) {
             const poleSign = pole.positive ? 1 : -1;
-            const force = (poleSign * ion.charge * -1) * (4600 / (dist * dist + 120));
+            const amp = 0.65 + 0.55 * tubeQuadrupole.strength;
+            const force = (poleSign * ion.charge * -1) * amp * (4600 / (dist * dist + 120));
             ion.vx += (dx / dist) * force * dt * 60;
             ion.vy += (dy / dist) * force * dt * 60;
           }
@@ -712,8 +728,10 @@
     const tubePoles = getTubePoles();
     ctx.save();
     ctx.setLineDash([5, 5]);
-    ctx.strokeStyle = "rgba(140, 101, 27, 0.35)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = tubeQuadrupole.phase > 0
+      ? `rgba(200, 155, 60, ${0.28 + 0.3 * tubeQuadrupole.strength})`
+      : `rgba(29, 78, 137, ${0.28 + 0.3 * tubeQuadrupole.strength})`;
+    ctx.lineWidth = 1.5 + tubeQuadrupole.strength * 1.2;
     ctx.beginPath();
     ctx.arc(tubeQuadrupole.x, tubeQuadrupole.y, tubeQuadrupole.radius, 0, Math.PI * 2);
     ctx.stroke();
