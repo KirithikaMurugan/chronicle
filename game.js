@@ -233,6 +233,11 @@
     ions.length = 0;
     enemies.length = 0;
     pulses.length = 0;
+    floatingTexts.length = 0;
+    tubeQuadrupole.fieldTime = 0;
+    tubeQuadrupole.angle = 0;
+    tubeQuadrupole.phase = 1;
+    initArenaLayout();
 
     for (let i = 0; i < 4; i++) {
       spawnShard();
@@ -1058,7 +1063,6 @@
 
     // Player & Brass Quadrupole Nodes
     const poles = getPolePositions();
-    const tubePoles = getTubePoles();
     ctx.strokeStyle = "rgba(140, 101, 27, 0.55)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -1149,6 +1153,8 @@
       triggerPulse();
     } else if (e.code === "KeyP") {
       togglePause();
+    } else if (e.code === "KeyR" && state !== "menu") {
+      startGame();
     } else if (state === "playing" && e.code === "Digit1" && switches[0]) {
       activateSwitch(switches[0]);
     } else if (state === "playing" && e.code === "Digit2" && switches[1]) {
