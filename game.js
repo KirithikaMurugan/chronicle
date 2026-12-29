@@ -51,6 +51,7 @@
   const runes = [];
   const particles = [];
   const shards = [];
+  const ions = [];
   const enemies = [];
   const pulses = [];
   const mirrors = [];
@@ -184,6 +185,7 @@
 
     particles.length = 0;
     shards.length = 0;
+    ions.length = 0;
     enemies.length = 0;
     pulses.length = 0;
 
@@ -268,6 +270,33 @@
         color
       });
     }
+  }
+
+  function getTubePoint(t) {
+    if (tubePoints.length < 4) return { x: width / 2, y: height / 2 };
+    const u = 1 - t;
+    const p0 = tubePoints[0];
+    const p1 = tubePoints[1];
+    const p2 = tubePoints[2];
+    const p3 = tubePoints[3];
+    return {
+      x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+      y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y
+    };
+  }
+
+  function spawnIon() {
+    const start = getTubePoint(0);
+    ions.push({
+      x: start.x,
+      y: start.y,
+      vx: 30,
+      vy: 0,
+      t: 0,
+      inTube: true,
+      charge: Math.random() < 0.5 ? 1 : -1,
+      r: 7
+    });
   }
 
   function spawnShard() {
@@ -390,6 +419,10 @@
       shardTimer = 2.2;
     }
 
+    if (ions.length < 6 && Math.random() < dt * 1.4) {
+      spawnIon();
+    }
+
     const poles = getPolePositions();
 
     // Update pulses
@@ -434,6 +467,72 @@
           gameOver();
           return;
         }
+      }
+    }
+
+    // Update drifting ions
+    for (let i = ions.length - 1; i >= 0; i--) {
+      const ion = ions[i];
+      if (ion.inTube) {
+        ion.t += dt * 0.24;
+        const nextPos = getTubePoint(Math.min(1, ion.t));
+        ion.vx = (nextPos.x - ion.x) / Math.max(dt, 0.001);
+        ion.vy = (nextPos.y - ion.y) / Math.max(dt, 0.001);
+        ion.x = nextPos.x;
+        ion.y = nextPos.y;
+        if (ion.t >= 1) {
+          ion.inTube = false;
+        }
+      } else {
+        // Respond to 4-pole quadrupole mechanism
+        for (const pole of poles) {
+          const dx = pole.x - ion.x;
+          const dy = pole.y - ion.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 8 && dist < 160) {
+            const poleSign = pole.positive ? 1 : -1;
+            const force = (poleSign * ion.charge * -1) * (4200 / (dist * dist + 120));
+            ion.vx += (dx / dist) * force * dt * 60;
+            ion.vy += (dy / dist) * force * dt * 60;
+          }
+        }
+        ion.x += ion.vx * dt;
+        ion.y += ion.vy * dt;
+
+        // Bounce off mirror panels
+        for (const m of mirrors) {
+          if (Math.hypot(ion.x - m.x, ion.y - m.y) < m.len * 0.55) {
+            const nx = -Math.sin(m.angle);
+            const ny = Math.cos(m.angle);
+            const dot = ion.vx * nx + ion.vy * ny;
+            ion.vx -= 2 * dot * nx;
+            ion.vy -= 2 * dot * ny;
+          }
+        }
+      }
+
+      // Activate switches on ion collision
+      for (const sw of switches) {
+        if (!sw.active && Math.hypot(ion.x - sw.x, ion.y - sw.y) < ion.r + sw.r) {
+          sw.active = true;
+          score += 40;
+          playTone(587.33, 0.14, "triangle", 0.09);
+          spawnParticles(sw.x, sw.y, "#c89b3c", 10);
+        }
+      }
+
+      // Collect ion with player core
+      if (Math.hypot(ion.x - player.x, ion.y - player.y) < player.radius + ion.r + 6) {
+        score += 30;
+        player.pulseCharge = Math.min(player.maxPulse, player.pulseCharge + 10);
+        playTone(ion.charge > 0 ? 740 : 620, 0.09, "sine", 0.07);
+        spawnParticles(ion.x, ion.y, ion.charge > 0 ? "#c89b3c" : "#1d4e89", 8);
+        ions.splice(i, 1);
+        continue;
+      }
+
+      if (ion.x < -50 || ion.x > width + 50 || ion.y < -50 || ion.y > height + 50) {
+        ions.splice(i, 1);
       }
     }
 
@@ -632,6 +731,22 @@
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Drifting ions
+    for (const ion of ions) {
+      ctx.fillStyle = ion.charge > 0 ? "#e7c66b" : "#1d4e89";
+      ctx.strokeStyle = "#2b1d10";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(ion.x, ion.y, ion.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = ion.charge > 0 ? "#2b1d10" : "#f6ebd1";
+      ctx.font = "bold 10px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ion.charge > 0 ? "+" : "−", ion.x, ion.y + 0.5);
     }
 
     // Shards (Alchemical emerald crystals)
