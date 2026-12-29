@@ -35,7 +35,7 @@
   let spawnTimer = 0;
   let shardTimer = 0;
 
-  const stars = [];
+  const runes = [];
   const particles = [];
   const shards = [];
   const enemies = [];
@@ -73,18 +73,20 @@
       player.y = Math.max(player.radius, Math.min(height - player.radius, player.y));
     }
 
-    initStars();
+    initRunes();
   }
 
-  function initStars() {
-    stars.length = 0;
-    const count = Math.floor((width * height) / 14000);
+  function initRunes() {
+    runes.length = 0;
+    const glyphs = ["⊕", "⊖", "∇", "Φ", "⚛", "✶", "⚝", "☤", "⚡"];
+    const count = Math.floor((width * height) / 26000);
     for (let i = 0; i < count; i++) {
-      stars.push({
+      runes.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        r: Math.random() * 1.5 + 0.4,
-        alpha: Math.random() * 0.6 + 0.2
+        glyph: glyphs[i % glyphs.length],
+        size: 12 + Math.random() * 10,
+        alpha: 0.08 + Math.random() * 0.1
       });
     }
   }
@@ -224,7 +226,7 @@
       maxR: 190,
       alpha: 1
     });
-    spawnParticles(player.x, player.y, "#5eead4", 18);
+    spawnParticles(player.x, player.y, "#c89b3c", 18);
   }
 
   function getPolePositions() {
@@ -314,7 +316,7 @@
       if (dist < player.radius + s.r + 18) {
         score += 25;
         player.pulseCharge = Math.min(player.maxPulse, player.pulseCharge + 15);
-        spawnParticles(s.x, s.y, "#34d399", 10);
+        spawnParticles(s.x, s.y, "#2d6a4f", 10);
         shards.splice(i, 1);
       }
     }
@@ -362,7 +364,7 @@
 
       if (destroyed) {
         score += 50;
-        spawnParticles(e.x, e.y, "#fb7185", 14);
+        spawnParticles(e.x, e.y, "#9e2a2b", 14);
         enemies.splice(i, 1);
         continue;
       }
@@ -371,7 +373,7 @@
       if (dist < player.radius + e.r && player.invuln <= 0) {
         player.hp -= 20;
         player.invuln = 0.7;
-        spawnParticles(player.x, player.y, "#fb7185", 16);
+        spawnParticles(player.x, player.y, "#9e2a2b", 16);
         enemies.splice(i, 1);
         if (player.hp <= 0) {
           player.hp = 0;
@@ -399,64 +401,95 @@
   function draw() {
     ctx.clearRect(0, 0, width, height);
 
-    // Background stars
-    for (const s of stars) {
-      ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+    // Faint manuscript laboratory calibration grid & compass rings
+    ctx.save();
+    ctx.strokeStyle = "rgba(140, 101, 27, 0.11)";
+    ctx.lineWidth = 1;
+    const cx = width / 2;
+    const cy = height / 2;
+    for (const r of [120, 240, 360]) {
       ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
     }
+    ctx.beginPath();
+    ctx.moveTo(cx, 0);
+    ctx.lineTo(cx, height);
+    ctx.moveTo(0, cy);
+    ctx.lineTo(width, cy);
+    ctx.stroke();
 
-    // Pulses
+    // Handwritten alchemical & physics symbols
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const rn of runes) {
+      ctx.fillStyle = `rgba(94, 68, 41, ${rn.alpha})`;
+      ctx.font = `${rn.size}px Georgia, serif`;
+      ctx.fillText(rn.glyph, rn.x, rn.y);
+    }
+    ctx.restore();
+
+    // Pulses (Golden harmonic waves)
     for (const p of pulses) {
-      ctx.strokeStyle = `rgba(94, 234, 212, ${Math.max(0, p.alpha)})`;
+      ctx.strokeStyle = `rgba(200, 155, 60, ${Math.max(0, p.alpha)})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Shards
+    // Shards (Alchemical emerald crystals)
     for (const s of shards) {
       const pulse = Math.sin(s.phase) * 2;
-      ctx.fillStyle = "#34d399";
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r + pulse * 0.4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Enemies
-    for (const e of enemies) {
-      ctx.fillStyle = "#fb7185";
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      const r = s.r + pulse * 0.4;
+      ctx.fillStyle = "#2d6a4f";
+      ctx.strokeStyle = "#c89b3c";
       ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y - r);
+      ctx.lineTo(s.x + r, s.y);
+      ctx.lineTo(s.x, s.y + r);
+      ctx.lineTo(s.x - r, s.y);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
     }
 
-    // Player & Quadrupole Nodes
+    // Enemies (Vermilion & ink anomaly sigils)
+    for (const e of enemies) {
+      ctx.fillStyle = "#9e2a2b";
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#2b1d10";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    // Player & Brass Quadrupole Nodes
     const poles = getPolePositions();
-    ctx.strokeStyle = "rgba(129, 140, 248, 0.35)";
+    ctx.strokeStyle = "rgba(140, 101, 27, 0.55)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(player.x, player.y, player.poleDist, 0, Math.PI * 2);
     ctx.stroke();
 
     for (const pole of poles) {
-      ctx.fillStyle = pole.positive ? "#5eead4" : "#818cf8";
+      ctx.fillStyle = pole.positive ? "#c89b3c" : "#1d4e89";
       ctx.beginPath();
       ctx.arc(pole.x, pole.y, player.poleRadius, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = "#2b1d10";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     }
 
     if (player.invuln <= 0 || Math.floor(player.invuln * 16) % 2 === 0) {
-      ctx.fillStyle = "#f8fafc";
+      ctx.fillStyle = "#f6ebd1";
       ctx.beginPath();
       ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#5eead4";
+      ctx.strokeStyle = "#8c651b";
       ctx.lineWidth = 3;
       ctx.stroke();
     }
