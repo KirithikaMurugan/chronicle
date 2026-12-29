@@ -57,7 +57,9 @@
   const mirrors = [];
   const switches = [];
   const inkObstacles = [];
+  const floatingTexts = [];
   let tubePoints = [];
+  const tubeRadius = 22;
   const tubeQuadrupole = {
     x: 0,
     y: 0,
@@ -116,12 +118,14 @@
     tubeQuadrupole.y = cy;
     tubeQuadrupole.radius = Math.min(rx, ry) * 0.72;
 
-    // Winding tube path across the laboratory parchment
+    // Winding multi-turn tube path across the laboratory parchment
     tubePoints = [
-      { x: cx - rx, y: cy - ry * 0.5 },
-      { x: cx - rx * 0.35, y: cy - ry },
-      { x: cx + rx * 0.35, y: cy + ry },
-      { x: cx + rx, y: cy + ry * 0.45 }
+      { x: cx - rx * 1.05, y: cy - ry * 0.7 },
+      { x: cx - rx * 0.55, y: cy - ry * 0.95 },
+      { x: cx - rx * 0.25, y: cy + ry * 0.15 },
+      { x: cx + rx * 0.15, y: cy - ry * 0.55 },
+      { x: cx + rx * 0.48, y: cy + ry * 0.8 },
+      { x: cx + rx * 1.02, y: cy + ry * 0.3 }
     ];
 
     // Angled interactive mirror panels (click to rotate exactly 45 degrees)
@@ -288,16 +292,22 @@
   }
 
   function getTubePoint(t) {
-    if (tubePoints.length < 4) return { x: width / 2, y: height / 2 };
-    const u = 1 - t;
-    const p0 = tubePoints[0];
-    const p1 = tubePoints[1];
-    const p2 = tubePoints[2];
-    const p3 = tubePoints[3];
+    if (tubePoints.length < 2) return { x: width / 2, y: height / 2 };
+    const clamped = Math.max(0, Math.min(1, t));
+    const segs = tubePoints.length - 1;
+    const scaled = clamped * segs;
+    const idx = Math.min(segs - 1, Math.floor(scaled));
+    const localT = scaled - idx;
+    const a = tubePoints[idx];
+    const b = tubePoints[idx + 1];
     return {
-      x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
-      y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y
+      x: a.x + (b.x - a.x) * localT,
+      y: a.y + (b.y - a.y) * localT
     };
+  }
+
+  function addFloatingText(x, y, text, color = "#9e2a2b") {
+    floatingTexts.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
   }
 
   function spawnIon() {
@@ -603,9 +613,38 @@
         continue;
       }
 
-      if (ion.x < -50 || ion.x > width + 50 || ion.y < -50 || ion.y > height + 50) {
+      // Keep free ions inside playable bounds & handle marginalia obstacle collisions
+      let lostPath = false;
+      for (const obs of inkObstacles) {
+        if (Math.hypot(ion.x - obs.x, ion.y - obs.y) < ion.r + obs.r) {
+          lostPath = true;
+          break;
+        }
+      }
+
+      if (ion.x < 18 || ion.x > width - 18 || ion.y < 18 || ion.y > height - 18) {
+        // Softly bounce back inside playable screen boundary
+        if (ion.x < 18 || ion.x > width - 18) ion.vx *= -0.8;
+        if (ion.y < 18 || ion.y > height - 18) ion.vy *= -0.8;
+        ion.x = Math.max(18, Math.min(width - 18, ion.x));
+        ion.y = Math.max(18, Math.min(height - 18, ion.y));
+        addFloatingText(ion.x, ion.y - 12, "BOUNDARY", "#8c651b");
+      }
+
+      if (lostPath) {
+        playTone(170, 0.16, "sawtooth", 0.08);
+        spawnParticles(ion.x, ion.y, "#9e2a2b", 12);
+        addFloatingText(ion.x, ion.y - 14, "PATH LOST!", "#9e2a2b");
         ions.splice(i, 1);
       }
+    }
+
+    // Update floating feedback texts
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 28 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
     }
 
     // Update shards
@@ -730,23 +769,22 @@
     }
     ctx.restore();
 
-    // Winding brass-and-glass vacuum tube
-    if (tubePoints.length === 4) {
+    // Winding multi-turn brass-and-glass vacuum tube
+    if (tubePoints.length >= 2) {
       ctx.save();
       ctx.lineCap = "round";
-      ctx.strokeStyle = "rgba(140, 101, 27, 0.28)";
-      ctx.lineWidth = 26;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(140, 101, 27, 0.34)";
+      ctx.lineWidth = tubeRadius * 1.65;
       ctx.beginPath();
       ctx.moveTo(tubePoints[0].x, tubePoints[0].y);
-      ctx.bezierCurveTo(
-        tubePoints[1].x, tubePoints[1].y,
-        tubePoints[2].x, tubePoints[2].y,
-        tubePoints[3].x, tubePoints[3].y
-      );
+      for (let i = 1; i < tubePoints.length; i++) {
+        ctx.lineTo(tubePoints[i].x, tubePoints[i].y);
+      }
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(246, 235, 209, 0.55)";
-      ctx.lineWidth = 14;
+      ctx.strokeStyle = "rgba(246, 235, 209, 0.62)";
+      ctx.lineWidth = tubeRadius * 0.95;
       ctx.stroke();
       ctx.restore();
     }
@@ -924,6 +962,16 @@
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating feedback texts ("PATH LOST!", "BOUNDARY")
+    for (const ft of floatingTexts) {
+      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.fillStyle = ft.color;
+      ctx.font = "bold 12px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText(ft.text, ft.x, ft.y);
     }
     ctx.globalAlpha = 1;
   }
