@@ -20,6 +20,9 @@
   const instructionsPanel = document.getElementById("instructions-panel");
   const levelBackBtn = document.getElementById("level-back-btn");
   const instructionsBackBtn = document.getElementById("instructions-back-btn");
+  const endButtons = document.getElementById("end-buttons");
+  const retryBtn = document.getElementById("retry-btn");
+  const mainMenuBtn = document.getElementById("main-menu-btn");
   const levelOpts = document.querySelectorAll(".level-opt");
 
   const levelVal = document.getElementById("level-val");
@@ -235,11 +238,21 @@
     updateHud();
   }
 
+  function getLevelGoal() {
+    if (selectedLevel === 1) return LEVEL1_GOAL;
+    if (selectedLevel === 2) return 8;
+    return 12;
+  }
+
   function showMainMenu() {
     menuButtons.classList.remove("hidden");
     levelPanel.classList.add("hidden");
     instructionsPanel.classList.add("hidden");
+    endButtons.classList.add("hidden");
     startBtn.classList.add("hidden");
+    finalStats.classList.add("hidden");
+    playBtn.textContent = "PLAY";
+    overlaySubtitle.textContent = "Attune the brass quadrupole apparatus. Gather alchemical shards, repel rogue anomalies, and unleash harmonic pulses.";
   }
 
   function startGame() {
@@ -270,6 +283,7 @@
 
   function levelComplete() {
     state = "levelcomplete";
+    const goal = getLevelGoal();
     playTone(523.25, 0.14, "triangle", 0.1);
     setTimeout(() => playTone(659.25, 0.16, "triangle", 0.1), 110);
     setTimeout(() => playTone(783.99, 0.25, "triangle", 0.1), 230);
@@ -279,13 +293,13 @@
     }
     finalScoreEl.textContent = String(score);
     bestScoreEl.textContent = String(bestScore);
-    overlaySubtitle.textContent = `Level 1 Completed! Guided ${guidedIons}/${LEVEL1_GOAL} ions through the winding tube.`;
+    overlaySubtitle.textContent = `VICTORY! Level ${selectedLevel} completed — guided ${guidedIons}/${goal} ions to the destination.`;
     finalStats.classList.remove("hidden");
-    menuButtons.classList.remove("hidden");
+    menuButtons.classList.add("hidden");
     levelPanel.classList.add("hidden");
     instructionsPanel.classList.add("hidden");
     startBtn.classList.add("hidden");
-    playBtn.textContent = "NEXT EXPERIMENT";
+    endButtons.classList.remove("hidden");
     overlay.classList.remove("hidden");
     hud.classList.add("hidden");
   }
@@ -299,13 +313,13 @@
     }
     finalScoreEl.textContent = String(score);
     bestScoreEl.textContent = String(bestScore);
-    overlaySubtitle.textContent = "Quadrupole core destabilized.";
+    overlaySubtitle.textContent = "GAME OVER — You ran out of attempts as the quadrupole core destabilized.";
     finalStats.classList.remove("hidden");
-    menuButtons.classList.remove("hidden");
+    menuButtons.classList.add("hidden");
     levelPanel.classList.add("hidden");
     instructionsPanel.classList.add("hidden");
     startBtn.classList.add("hidden");
-    playBtn.textContent = "PLAY AGAIN";
+    endButtons.classList.remove("hidden");
     overlay.classList.remove("hidden");
     hud.classList.add("hidden");
   }
@@ -313,7 +327,7 @@
   function updateHud() {
     levelVal.textContent = String(selectedLevel);
     scoreVal.textContent = String(score);
-    ionsVal.textContent = selectedLevel === 1 ? `${guidedIons}/${LEVEL1_GOAL}` : String(guidedIons);
+    ionsVal.textContent = `${guidedIons}/${getLevelGoal()}`;
     waveVal.textContent = String(wave);
     const attempts = Math.max(0, Math.ceil(player.hp / 34));
     attemptsVal.textContent = String(attempts);
@@ -642,16 +656,15 @@
         ion.y = nextPos.y;
         if (ion.t >= 1) {
           ion.inTube = false;
-          if (selectedLevel === 1) {
-            guidedIons += 1;
-            score += 50;
-            playTone(783.99, 0.1, "triangle", 0.08);
-            addFloatingText(ion.x, ion.y - 16, `ION ${guidedIons}/${LEVEL1_GOAL}`, "#2d6a4f");
-            if (guidedIons >= LEVEL1_GOAL) {
-              updateHud();
-              levelComplete();
-              return;
-            }
+          const goal = getLevelGoal();
+          guidedIons += 1;
+          score += 50;
+          playTone(783.99, 0.1, "triangle", 0.08);
+          addFloatingText(ion.x, ion.y - 16, `ION ${guidedIons}/${goal}`, "#2d6a4f");
+          if (guidedIons >= goal) {
+            updateHud();
+            levelComplete();
+            return;
           }
         }
       } else {
@@ -1166,6 +1179,12 @@
   });
 
   playBtn.addEventListener("click", startGame);
+  retryBtn.addEventListener("click", startGame);
+  mainMenuBtn.addEventListener("click", () => {
+    playTone(392, 0.08, "triangle", 0.06);
+    state = "menu";
+    showMainMenu();
+  });
 
   levelsBtn.addEventListener("click", () => {
     playTone(440, 0.08, "triangle", 0.06);
