@@ -36,8 +36,10 @@
   const keys = new Set();
   const pointer = { x: 0, y: 0, active: false };
 
-  let state = "menu"; // "menu" | "playing" | "paused" | "gameover"
+  let state = "menu"; // "menu" | "playing" | "paused" | "gameover" | "levelcomplete"
   let selectedLevel = 1;
+  let guidedIons = 0;
+  const LEVEL1_GOAL = 5;
   let soundEnabled = true;
   let audioCtx = null;
   let lastTime = 0;
@@ -190,6 +192,7 @@
   function resetGame() {
     score = 0;
     wave = selectedLevel;
+    guidedIons = 0;
     waveTimer = 0;
     spawnTimer = 0.8;
     shardTimer = 0.4;
@@ -245,6 +248,28 @@
       state = "playing";
       overlay.classList.add("hidden");
     }
+  }
+
+  function levelComplete() {
+    state = "levelcomplete";
+    playTone(523.25, 0.14, "triangle", 0.1);
+    setTimeout(() => playTone(659.25, 0.16, "triangle", 0.1), 110);
+    setTimeout(() => playTone(783.99, 0.25, "triangle", 0.1), 230);
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    finalScoreEl.textContent = String(score);
+    bestScoreEl.textContent = String(bestScore);
+    overlaySubtitle.textContent = `Level 1 Completed! Guided ${guidedIons}/${LEVEL1_GOAL} ions through the winding tube.`;
+    finalStats.classList.remove("hidden");
+    menuButtons.classList.remove("hidden");
+    levelPanel.classList.add("hidden");
+    instructionsPanel.classList.add("hidden");
+    startBtn.classList.add("hidden");
+    playBtn.textContent = "NEXT EXPERIMENT";
+    overlay.classList.remove("hidden");
+    hud.classList.add("hidden");
   }
 
   function gameOver() {
@@ -576,6 +601,17 @@
         ion.y = nextPos.y;
         if (ion.t >= 1) {
           ion.inTube = false;
+          if (selectedLevel === 1) {
+            guidedIons += 1;
+            score += 50;
+            playTone(783.99, 0.1, "triangle", 0.08);
+            addFloatingText(ion.x, ion.y - 16, `ION ${guidedIons}/${LEVEL1_GOAL}`, "#2d6a4f");
+            if (guidedIons >= LEVEL1_GOAL) {
+              updateHud();
+              levelComplete();
+              return;
+            }
+          }
         }
       } else {
         // Respond to 4-pole quadrupole mechanism (player + alternating tube quadrupole)
@@ -999,7 +1035,7 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(
-        "Tutorial: [Q/E] Align Quadrupole  ·  Guide Drifting Ions  ·  [1/2] Toggle Switches  ·  Click Mirror 45°",
+        `Tutorial: [Q/E] Align  ·  [1/2] Switches  ·  Click Mirror 45°  ·  Objective: Guide Ions ${guidedIons}/${LEVEL1_GOAL}`,
         width / 2,
         by + 22
       );
