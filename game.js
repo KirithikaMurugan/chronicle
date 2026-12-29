@@ -1,0 +1,525 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const hud = document.getElementById("hud");
+  const overlay = document.getElementById("overlay");
+  const overlaySubtitle = document.getElementById("overlay-subtitle");
+  const finalStats = document.getElementById("final-stats");
+  const finalScoreEl = document.getElementById("final-score");
+  const bestScoreEl = document.getElementById("best-score");
+  const startBtn = document.getElementById("start-btn");
+
+  const scoreVal = document.getElementById("score-val");
+  const waveVal = document.getElementById("wave-val");
+  const hpBar = document.getElementById("hp-bar");
+  const pulseBar = document.getElementById("pulse-bar");
+
+  const STORAGE_KEY = "chronicle_quadrupole_best";
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+
+  const keys = new Set();
+  const pointer = { x: 0, y: 0, active: false };
+
+  let state = "menu"; // "menu" | "playing" | "paused" | "gameover"
+  let lastTime = 0;
+  let score = 0;
+  let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+  let wave = 1;
+  let waveTimer = 0;
+  let spawnTimer = 0;
+  let shardTimer = 0;
+
+  const stars = [];
+  const particles = [];
+  const shards = [];
+  const enemies = [];
+  const pulses = [];
+
+  const player = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    radius: 16,
+    poleAngle: 0,
+    poleDist: 38,
+    poleRadius: 8,
+    hp: 100,
+    maxHp: 100,
+    pulseCharge: 100,
+    maxPulse: 100,
+    invuln: 0
+  };
+
+  function resizeCanvas() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (state === "menu") {
+      player.x = width / 2;
+      player.y = height / 2;
+    } else {
+      player.x = Math.max(player.radius, Math.min(width - player.radius, player.x));
+      player.y = Math.max(player.radius, Math.min(height - player.radius, player.y));
+    }
+
+    initStars();
+  }
+
+  function initStars() {
+    stars.length = 0;
+    const count = Math.floor((width * height) / 14000);
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 1.5 + 0.4,
+        alpha: Math.random() * 0.6 + 0.2
+      });
+    }
+  }
+
+  function resetGame() {
+    score = 0;
+    wave = 1;
+    waveTimer = 0;
+    spawnTimer = 0.8;
+    shardTimer = 0.4;
+
+    player.x = width / 2;
+    player.y = height / 2;
+    player.vx = 0;
+    player.vy = 0;
+    player.hp = player.maxHp;
+    player.pulseCharge = player.maxPulse;
+    player.invuln = 0;
+
+    particles.length = 0;
+    shards.length = 0;
+    enemies.length = 0;
+    pulses.length = 0;
+
+    for (let i = 0; i < 4; i++) {
+      spawnShard();
+    }
+
+    updateHud();
+  }
+
+  function startGame() {
+    resetGame();
+    state = "playing";
+    overlay.classList.add("hidden");
+    hud.classList.remove("hidden");
+  }
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      overlaySubtitle.textContent = "Core suspended. Press P or click Resume to continue.";
+      finalStats.classList.add("hidden");
+      startBtn.textContent = "RESUME";
+      overlay.classList.remove("hidden");
+    } else if (state === "paused") {
+      state = "playing";
+      overlay.classList.add("hidden");
+    }
+  }
+
+  function gameOver() {
+    state = "gameover";
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    finalScoreEl.textContent = String(score);
+    bestScoreEl.textContent = String(bestScore);
+    overlaySubtitle.textContent = "Quadrupole core destabilized.";
+    finalStats.classList.remove("hidden");
+    startBtn.textContent = "RELAUNCH CORE";
+    overlay.classList.remove("hidden");
+    hud.classList.add("hidden");
+  }
+
+  function updateHud() {
+    scoreVal.textContent = String(score);
+    waveVal.textContent = String(wave);
+    hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+    pulseBar.style.width = `${Math.max(0, (player.pulseCharge / player.maxPulse) * 100)}%`;
+  }
+
+  function spawnParticles(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 40 + Math.random() * 140;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.4 + Math.random() * 0.35,
+        maxLife: 0.75,
+        r: 1.5 + Math.random() * 2.5,
+        color
+      });
+    }
+  }
+
+  function spawnShard() {
+    const margin = 40;
+    shards.push({
+      x: margin + Math.random() * Math.max(20, width - margin * 2),
+      y: margin + Math.random() * Math.max(20, height - margin * 2),
+      r: 8,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  function spawnEnemy() {
+    const edge = Math.floor(Math.random() * 4);
+    let x = 0;
+    let y = 0;
+    const pad = 30;
+    if (edge === 0) {
+      x = Math.random() * width;
+      y = -pad;
+    } else if (edge === 1) {
+      x = width + pad;
+      y = Math.random() * height;
+    } else if (edge === 2) {
+      x = Math.random() * width;
+      y = height + pad;
+    } else {
+      x = -pad;
+      y = Math.random() * height;
+    }
+
+    const speed = 75 + wave * 12 + Math.random() * 35;
+    enemies.push({
+      x,
+      y,
+      r: 12 + Math.random() * 6,
+      speed,
+      hp: 1 + Math.floor(wave / 3)
+    });
+  }
+
+  function triggerPulse() {
+    if (state !== "playing" || player.pulseCharge < 35) return;
+    player.pulseCharge -= 35;
+    pulses.push({
+      x: player.x,
+      y: player.y,
+      r: player.poleDist,
+      maxR: 190,
+      alpha: 1
+    });
+    spawnParticles(player.x, player.y, "#5eead4", 18);
+  }
+
+  function getPolePositions() {
+    const poles = [];
+    for (let i = 0; i < 4; i++) {
+      const a = player.poleAngle + (i * Math.PI) / 2;
+      poles.push({
+        x: player.x + Math.cos(a) * player.poleDist,
+        y: player.y + Math.sin(a) * player.poleDist,
+        positive: i % 2 === 0
+      });
+    }
+    return poles;
+  }
+
+  function update(dt) {
+    if (state !== "playing") return;
+
+    // Movement input
+    let mx = 0;
+    let my = 0;
+    if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
+    if (keys.has("KeyS") || keys.has("ArrowDown")) my += 1;
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
+    if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
+
+    if (mx !== 0 || my !== 0) {
+      const len = Math.hypot(mx, my);
+      mx /= len;
+      my /= len;
+    }
+
+    const accel = 1100;
+    const damping = 0.88;
+    player.vx = (player.vx + mx * accel * dt) * Math.pow(damping, dt * 60);
+    player.vy = (player.vy + my * accel * dt) * Math.pow(damping, dt * 60);
+
+    player.x = Math.max(player.radius + 8, Math.min(width - player.radius - 8, player.x + player.vx * dt));
+    player.y = Math.max(player.radius + 8, Math.min(height - player.radius - 8, player.y + player.vy * dt));
+
+    if (pointer.active) {
+      player.poleAngle = Math.atan2(pointer.y - player.y, pointer.x - player.x);
+    } else {
+      player.poleAngle += dt * 1.8;
+    }
+
+    if (player.invuln > 0) player.invuln -= dt;
+    player.pulseCharge = Math.min(player.maxPulse, player.pulseCharge + dt * 14);
+
+    // Wave progression
+    waveTimer += dt;
+    if (waveTimer >= 18) {
+      waveTimer = 0;
+      wave += 1;
+    }
+
+    // Spawning
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnEnemy();
+      spawnTimer = Math.max(0.35, 1.5 - wave * 0.1);
+    }
+
+    shardTimer -= dt;
+    if (shardTimer <= 0 && shards.length < 7) {
+      spawnShard();
+      shardTimer = 2.2;
+    }
+
+    const poles = getPolePositions();
+
+    // Update pulses
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const p = pulses[i];
+      p.r += 420 * dt;
+      p.alpha = 1 - p.r / p.maxR;
+      if (p.r >= p.maxR) {
+        pulses.splice(i, 1);
+      }
+    }
+
+    // Update shards
+    for (let i = shards.length - 1; i >= 0; i--) {
+      const s = shards[i];
+      s.phase += dt * 4;
+      const dist = Math.hypot(s.x - player.x, s.y - player.y);
+      if (dist < player.radius + s.r + 18) {
+        score += 25;
+        player.pulseCharge = Math.min(player.maxPulse, player.pulseCharge + 15);
+        spawnParticles(s.x, s.y, "#34d399", 10);
+        shards.splice(i, 1);
+      }
+    }
+
+    // Update enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      const dx = player.x - e.x;
+      const dy = player.y - e.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      e.x += (dx / dist) * e.speed * dt;
+      e.y += (dy / dist) * e.speed * dt;
+
+      let destroyed = false;
+
+      // Check pulse wave hit
+      for (const p of pulses) {
+        const pd = Math.hypot(e.x - p.x, e.y - p.y);
+        if (Math.abs(pd - p.r) < e.r + 14) {
+          e.hp -= 2;
+          if (e.hp <= 0) {
+            destroyed = true;
+            break;
+          }
+        }
+      }
+
+      // Check quadrupole node hit
+      if (!destroyed) {
+        for (const pole of poles) {
+          const pd = Math.hypot(e.x - pole.x, e.y - pole.y);
+          if (pd < e.r + player.poleRadius) {
+            e.hp -= 1;
+            const nx = (e.x - pole.x) / (pd || 1);
+            const ny = (e.y - pole.y) / (pd || 1);
+            e.x += nx * 28;
+            e.y += ny * 28;
+            if (e.hp <= 0) {
+              destroyed = true;
+            }
+            break;
+          }
+        }
+      }
+
+      if (destroyed) {
+        score += 50;
+        spawnParticles(e.x, e.y, "#fb7185", 14);
+        enemies.splice(i, 1);
+        continue;
+      }
+
+      // Check player core collision
+      if (dist < player.radius + e.r && player.invuln <= 0) {
+        player.hp -= 20;
+        player.invuln = 0.7;
+        spawnParticles(player.x, player.y, "#fb7185", 16);
+        enemies.splice(i, 1);
+        if (player.hp <= 0) {
+          player.hp = 0;
+          updateHud();
+          gameOver();
+          return;
+        }
+      }
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+
+    updateHud();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
+
+    // Background stars
+    for (const s of stars) {
+      ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pulses
+    for (const p of pulses) {
+      ctx.strokeStyle = `rgba(94, 234, 212, ${Math.max(0, p.alpha)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Shards
+    for (const s of shards) {
+      const pulse = Math.sin(s.phase) * 2;
+      ctx.fillStyle = "#34d399";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r + pulse * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Enemies
+    for (const e of enemies) {
+      ctx.fillStyle = "#fb7185";
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // Player & Quadrupole Nodes
+    const poles = getPolePositions();
+    ctx.strokeStyle = "rgba(129, 140, 248, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.poleDist, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (const pole of poles) {
+      ctx.fillStyle = pole.positive ? "#5eead4" : "#818cf8";
+      ctx.beginPath();
+      ctx.arc(pole.x, pole.y, player.poleRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (player.invuln <= 0 || Math.floor(player.invuln * 16) % 2 === 0) {
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#5eead4";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    // Particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function loop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0);
+    lastTime = timestamp;
+
+    update(dt);
+    draw();
+
+    requestAnimationFrame(loop);
+  }
+
+  // Event listeners
+  window.addEventListener("resize", resizeCanvas);
+
+  window.addEventListener("keydown", (e) => {
+    keys.add(e.code);
+    if (e.code === "Space") {
+      e.preventDefault();
+      triggerPulse();
+    } else if (e.code === "KeyP") {
+      togglePause();
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keys.delete(e.code);
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    pointer.active = true;
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    pointer.active = true;
+    triggerPulse();
+  });
+
+  startBtn.addEventListener("click", () => {
+    if (state === "paused") {
+      togglePause();
+    } else {
+      startGame();
+    }
+  });
+
+  resizeCanvas();
+  requestAnimationFrame(loop);
+})();

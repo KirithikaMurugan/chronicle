@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chronicle Quadrupole</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas" aria-label="Chronicle Quadrupole Game Canvas"></canvas>
+
+    <header id="hud" class="hidden">
+      <div class="hud-group">
+        <div class="hud-item">
+          <span class="hud-label">SCORE</span>
+          <span id="score-val" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">WAVE</span>
+          <span id="wave-val" class="hud-value">1</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-item">
+          <span class="hud-label">INTEGRITY</span>
+          <div class="bar-track">
+            <div id="hp-bar" class="bar-fill hp-fill"></div>
+          </div>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">PULSE</span>
+          <div class="bar-track">
+            <div id="pulse-bar" class="bar-fill pulse-fill"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div id="overlay" class="overlay">
+      <div class="panel">
+        <h1 class="title">CHRONICLE<br /><span>QUADRUPOLE</span></h1>
+        <p id="overlay-subtitle" class="subtitle">
+          Pilot the 4-pole core. Collect energy shards, repel anomalies, and unleash quadrupole pulses.
+        </p>
+
+        <div id="final-stats" class="stats hidden">
+          <div>Score: <strong id="final-score">0</strong></div>
+          <div>Best: <strong id="best-score">0</strong></div>
+        </div>
+
+        <button id="start-btn" class="btn">LAUNCH CORE</button>
+
+        <div class="controls-hint">
+          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+          <span><kbd>Mouse</kbd> Aim Poles</span>
+          <span><kbd>Space</kbd> / <kbd>Click</kbd> Quadrupole Pulse</span>
+          <span><kbd>P</kbd> Pause</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
