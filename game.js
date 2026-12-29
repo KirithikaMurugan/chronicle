@@ -11,6 +11,16 @@
   const finalScoreEl = document.getElementById("final-score");
   const bestScoreEl = document.getElementById("best-score");
   const startBtn = document.getElementById("start-btn");
+  const menuButtons = document.getElementById("menu-buttons");
+  const playBtn = document.getElementById("play-btn");
+  const levelsBtn = document.getElementById("levels-btn");
+  const instructionsBtn = document.getElementById("instructions-btn");
+  const soundBtn = document.getElementById("sound-btn");
+  const levelPanel = document.getElementById("level-panel");
+  const instructionsPanel = document.getElementById("instructions-panel");
+  const levelBackBtn = document.getElementById("level-back-btn");
+  const instructionsBackBtn = document.getElementById("instructions-back-btn");
+  const levelOpts = document.querySelectorAll(".level-opt");
 
   const scoreVal = document.getElementById("score-val");
   const waveVal = document.getElementById("wave-val");
@@ -27,6 +37,9 @@
   const pointer = { x: 0, y: 0, active: false };
 
   let state = "menu"; // "menu" | "playing" | "paused" | "gameover"
+  let selectedLevel = 1;
+  let soundEnabled = true;
+  let audioCtx = null;
   let lastTime = 0;
   let score = 0;
   let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
@@ -91,9 +104,31 @@
     }
   }
 
+  function playTone(freq, duration = 0.12, type = "sine", vol = 0.08) {
+    if (!soundEnabled) return;
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
   function resetGame() {
     score = 0;
-    wave = 1;
+    wave = selectedLevel;
     waveTimer = 0;
     spawnTimer = 0.8;
     shardTimer = 0.4;
@@ -118,7 +153,15 @@
     updateHud();
   }
 
+  function showMainMenu() {
+    menuButtons.classList.remove("hidden");
+    levelPanel.classList.add("hidden");
+    instructionsPanel.classList.add("hidden");
+    startBtn.classList.add("hidden");
+  }
+
   function startGame() {
+    playTone(523.25, 0.15, "triangle", 0.1);
     resetGame();
     state = "playing";
     overlay.classList.add("hidden");
@@ -130,7 +173,11 @@
       state = "paused";
       overlaySubtitle.textContent = "Core suspended. Press P or click Resume to continue.";
       finalStats.classList.add("hidden");
+      menuButtons.classList.add("hidden");
+      levelPanel.classList.add("hidden");
+      instructionsPanel.classList.add("hidden");
       startBtn.textContent = "RESUME";
+      startBtn.classList.remove("hidden");
       overlay.classList.remove("hidden");
     } else if (state === "paused") {
       state = "playing";
@@ -140,6 +187,7 @@
 
   function gameOver() {
     state = "gameover";
+    playTone(140, 0.35, "sawtooth", 0.1);
     if (score > bestScore) {
       bestScore = score;
       localStorage.setItem(STORAGE_KEY, String(bestScore));
@@ -148,7 +196,11 @@
     bestScoreEl.textContent = String(bestScore);
     overlaySubtitle.textContent = "Quadrupole core destabilized.";
     finalStats.classList.remove("hidden");
-    startBtn.textContent = "RELAUNCH CORE";
+    menuButtons.classList.remove("hidden");
+    levelPanel.classList.add("hidden");
+    instructionsPanel.classList.add("hidden");
+    startBtn.classList.add("hidden");
+    playBtn.textContent = "PLAY AGAIN";
     overlay.classList.remove("hidden");
     hud.classList.add("hidden");
   }
@@ -218,6 +270,7 @@
 
   function triggerPulse() {
     if (state !== "playing" || player.pulseCharge < 35) return;
+    playTone(330, 0.18, "sine", 0.1);
     player.pulseCharge -= 35;
     pulses.push({
       x: player.x,
@@ -315,6 +368,7 @@
       const dist = Math.hypot(s.x - player.x, s.y - player.y);
       if (dist < player.radius + s.r + 18) {
         score += 25;
+        playTone(660, 0.1, "triangle", 0.08);
         player.pulseCharge = Math.min(player.maxPulse, player.pulseCharge + 15);
         spawnParticles(s.x, s.y, "#2d6a4f", 10);
         shards.splice(i, 1);
@@ -551,6 +605,45 @@
     } else {
       startGame();
     }
+  });
+
+  playBtn.addEventListener("click", startGame);
+
+  levelsBtn.addEventListener("click", () => {
+    playTone(440, 0.08, "triangle", 0.06);
+    menuButtons.classList.add("hidden");
+    levelPanel.classList.remove("hidden");
+  });
+
+  instructionsBtn.addEventListener("click", () => {
+    playTone(440, 0.08, "triangle", 0.06);
+    menuButtons.classList.add("hidden");
+    instructionsPanel.classList.remove("hidden");
+  });
+
+  levelBackBtn.addEventListener("click", () => {
+    playTone(392, 0.08, "triangle", 0.06);
+    showMainMenu();
+  });
+
+  instructionsBackBtn.addEventListener("click", () => {
+    playTone(392, 0.08, "triangle", 0.06);
+    showMainMenu();
+  });
+
+  soundBtn.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundBtn.textContent = `SOUND: ${soundEnabled ? "ON" : "OFF"}`;
+    if (soundEnabled) playTone(523.25, 0.08, "triangle", 0.06);
+  });
+
+  levelOpts.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedLevel = Number(btn.dataset.level || 1);
+      levelOpts.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      playTone(493.88, 0.08, "triangle", 0.06);
+    });
   });
 
   resizeCanvas();

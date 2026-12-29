@@ -55,7 +55,34 @@
           <div>Best: <strong id="best-score">0</strong></div>
         </div>
 
-        <button id="start-btn" class="btn">INITIATE APPARATUS</button>
+        <div id="menu-buttons" class="menu-buttons">
+          <button id="play-btn" class="btn btn-primary">PLAY</button>
+          <button id="levels-btn" class="btn">LEVEL SELECTION</button>
+          <button id="instructions-btn" class="btn">INSTRUCTIONS</button>
+          <button id="sound-btn" class="btn">SOUND: ON</button>
+        </div>
+
+        <div id="level-panel" class="sub-panel hidden">
+          <h2 class="sub-title">SELECT LABORATORY TIER</h2>
+          <div class="level-grid">
+            <button class="btn level-opt active" data-level="1">I. Apprentice</button>
+            <button class="btn level-opt" data-level="2">II. Alchemist</button>
+            <button class="btn level-opt" data-level="3">III. Archmage</button>
+          </div>
+          <button id="level-back-btn" class="btn btn-back">BACK TO MENU</button>
+        </div>
+
+        <div id="instructions-panel" class="sub-panel hidden">
+          <h2 class="sub-title">MANUSCRIPT GUIDE</h2>
+          <p class="guide-text">
+            Guide the brass quadrupole core with <strong>WASD</strong> or <strong>Arrow Keys</strong>.
+            Aim the four poles with your <strong>Mouse</strong> to deflect anomalies, gather emerald shards,
+            and unleash a golden harmonic pulse with <strong>Space</strong> or <strong>Click</strong>.
+          </p>
+          <button id="instructions-back-btn" class="btn btn-back">BACK TO MENU</button>
+        </div>
+
+        <button id="start-btn" class="btn btn-primary hidden">RESUME</button>
 
         <div class="controls-hint">
           <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
